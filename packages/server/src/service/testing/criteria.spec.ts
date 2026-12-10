@@ -1,0 +1,59 @@
+// Copyright (c) Credible Data Inc.
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from "bun:test";
+import { criteriaOf } from "./criteria";
+import type { TestPlacement } from "./test_keys";
+import { readTestNote } from "./test_note";
+
+const criteria = (note: string, placement: TestPlacement, subject: string) =>
+   criteriaOf(readTestNote(note, placement, subject).tests[0]);
+
+describe("criteriaOf", () => {
+   it("adds nothing the test's name already says", () => {
+      expect(
+         criteria("#(test) unique", "dimension", "orders.order_id"),
+      ).toEqual({ details: [], expected: "0" });
+      expect(criteria("#(test) rows.min=1", "source", "o")).toEqual({
+         details: [],
+         expected: "≥ 1",
+      });
+      expect(criteria("#(test) expect.empty", "query", "q")).toEqual({
+         details: [],
+         expected: "0",
+      });
+      expect(
+         criteria('#(test) expect.refused="denied_lock"', "query", "q"),
+      ).toEqual({ details: [], expected: "refused (denied_lock)" });
+   });
+
+   it("names the columns, values, bounds and field a name leaves out", () => {
+      expect(criteria('#(test) not_null=["id", "amt"]', "source", "o")).toEqual(
+         { details: [{ label: "Columns", value: "id, amt" }], expected: "0" },
+      );
+      expect(
+         criteria(
+            '#(test) accepted_values=["amer", "emea"] max_failures=5',
+            "dimension",
+            "orders.region",
+         ),
+      ).toEqual({
+         details: [{ label: "Allowed", value: "amer, emea" }],
+         expected: "≤ 5",
+      });
+      expect(criteria("#(test) range.min=0", "measure", "o.revenue")).toEqual({
+         details: [{ label: "Range", value: "≥ 0" }],
+         expected: "0",
+      });
+      expect(
+         criteria(
+            '#(test) recency.field="loaded_at" recency.max_age="24h"',
+            "source",
+            "o",
+         ),
+      ).toEqual({
+         details: [{ label: "Field", value: "loaded_at" }],
+         expected: "≤ 24h",
+      });
+   });
+});

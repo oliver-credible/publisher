@@ -84,7 +84,13 @@ export interface TestContext {
 /** A result's shape before the runner adds where it ran. */
 export type Outcome = Pick<
    TestResult,
-   "status" | "failures" | "message" | "details" | "reproduce" | "reason"
+   | "status"
+   | "failures"
+   | "message"
+   | "details"
+   | "reproduce"
+   | "reason"
+   | "actual"
 > & {
    /** Who it ran as, when the run decided it (a secure given: D6). */
    runAs?: TestResult["runAs"];
@@ -221,11 +227,17 @@ async function runQueryTest(
             expect.outcome === undefined || expect.outcome === outcome;
          const codeOk = expect.error === undefined || expect.error === code;
          if (outcomeOk && codeOk) {
-            return { status: "passed", failures: 0, details: [] };
+            return {
+               status: "passed",
+               failures: 0,
+               details: [],
+               actual: `refused (${[outcome, code].filter(Boolean).join(", ")})`,
+            };
          }
          return {
             status: "failed",
             failures: 1,
+            actual: `refused (${[outcome, code].filter(Boolean).join(", ")})`,
             message:
                `refused as ${outcome}${code ? ` (${code})` : ""}, not ${expect.outcome ?? ""}${expect.error ? ` (${expect.error})` : ""}`.trim(),
             details: [firstLine(message)],
@@ -255,6 +267,7 @@ async function runQueryTest(
       return {
          status: "failed",
          failures: 1,
+         actual: `answered ${rows(answer.rows.length)}`,
          message: `it answered ${answer.rows.length} row${answer.rows.length === 1 ? "" : "s"}; expected a refusal${expect.outcome ? ` (${expect.outcome})` : ""}`,
          details: [],
          reproduce,
@@ -263,6 +276,7 @@ async function runQueryTest(
    if (expect.kind === "empty") {
       const n = answer.rows.length;
       return judge(test, n, {
+         actual: String(n),
          message: `it returned ${n} row${n === 1 ? "" : "s"}; expected none`,
          details:
             ctx.mode === "fixtures" ? sample(answer.rows, test.limit) : [],
@@ -278,6 +292,7 @@ async function runQueryTest(
          tolerance,
       });
       return judge(test, cmp.failures, {
+         actual: String(cmp.failures),
          message: `${cmp.failures === 1 ? "1 row differs" : `${cmp.failures} rows differ`} from expect.rows (${answer.rows.length} returned, ${expect.rows.length} expected)`,
          details: renderDiff(cmp.diff, ctx.mode),
          reproduce,
@@ -339,6 +354,7 @@ async function runQueryTest(
       details.push(`wrote ${rel}.new for review`);
    }
    return judge(test, failures, {
+      actual: String(failures),
       message: `${failures} row${failures === 1 ? "" : "s"} differ from ${rel}`,
       details,
       reproduce,
@@ -370,6 +386,7 @@ function judge(
          status: "passed",
          failures,
          details: [],
+         ...(onFail.actual !== undefined ? { actual: onFail.actual } : {}),
          ...(failures > 0
             ? {
                  message: `${failures} failure${failures === 1 ? "" : "s"}, within max_failures=${test.maxFailures}`,
@@ -592,6 +609,7 @@ async function runFieldTest(
             ...(check.max !== undefined ? [`at most ${check.max}`] : []),
          ].join(" and ");
          return judge(test, low || high ? 1 : 0, {
+            actual: String(n),
             message: `${source} has ${rows(n)}; expected ${bounds}`,
             details: [],
          });
@@ -623,12 +641,14 @@ async function runFieldTest(
                    );
          if (Number.isNaN(newest)) {
             return judge(test, 1, {
+               actual: "none",
                message: `${source} has no ${check.field}, so nothing is recent`,
                details: [],
             });
          }
          const age = Date.parse(nowIso) - newest;
          return judge(test, age > check.maxAgeMs ? 1 : 0, {
+            actual: humanAge(age),
             message: `the newest ${check.field} is ${humanAge(age)} old; the bound is ${check.maxAge}`,
             details: [],
          });
@@ -644,6 +664,7 @@ async function runFieldTest(
          const extra = Math.max(0, countOf(selected) - Number(base.value ?? 0));
          const reproduce = `${queries.rows!}  -- ${Number(base.value ?? 0)} ${source} rows; more here is a fan-out`;
          return judge(test, extra, {
+            actual: String(extra),
             reproduce,
             message:
                extra === 0

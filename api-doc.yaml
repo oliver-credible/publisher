@@ -13110,6 +13110,23 @@ components:
         message:
           type: string
           description: What happened, built from the counts and codes above.
+        settings:
+          type: array
+          description: The test's settings that its name does not already say, in reading order, e.g. `Columns order_id` on a source-level `unique`, `Allowed amer, emea, apac` or `Field loaded_at`. Empty when the name says it all.
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label:
+                type: string
+              value:
+                type: string
+        expected:
+          type: ["string", "null"]
+          description: The value the test allows, e.g. `0`, `≤ 5`, `≥ 1` or `≤ 24h`.
+        actual:
+          type: ["string", "null"]
+          description: The value the run found, a count or an age, e.g. `1` or `284.4d`. Never a row value.
         affects:
           type: array
           items:
